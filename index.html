@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pestarge Dialogue Editor V9 (Auto Asset)</title>
+    <style>
+        :root {
+            --bg-color: #202020;
+            --panel-bg: #2d2d2d;
+            --text-color: #e0e0e0;
+            --accent: #4caf50;
+            --danger: #f44336;
+            --secondary: #2196F3;
+            --warning: #ff9800;
+            --branch: #9c27b0;
+            --bulk: #00bcd4; /* 一括登録用カラー */
+        }
+        body {
+            font-family: "Helvetica Neue", Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+            padding-bottom: 50px;
+        }
+        
+        /* Layout */
+        .container { max-width: 950px; margin: 0 auto; }
+        .tab-menu { display: flex; gap: 10px; margin-bottom: 20px; }
+        .tab-btn {
+            background: #444; border: none; padding: 12px 20px; color: #aaa; cursor: pointer; border-radius: 4px; font-weight: bold; flex:1; font-size: 1.1em;
+        }
+        .tab-btn.active { background: var(--secondary); color: white; border-bottom: 4px solid #fff; }
+        .view-section { display: none; }
+        .view-section.active { display: block; animation: fadeIn 0.3s; }
+        @keyframes fadeIn { from { opacity:0; } to { opacity:1; } }
+
+        /* Inputs */
+        input, select, textarea {
+            background: #3d3d3d; border: 1px solid #555; color: white; padding: 8px; border-radius: 4px; width: 100%; box-sizing: border-box; margin-bottom: 5px;
+        }
+        .row { display: flex; gap: 10px; align-items: flex-start; }
+        .col { flex: 1; }
+        button { cursor: pointer; border: none; padding: 8px 16px; border-radius: 4px; color: white; font-weight: bold; }
+        
+        .btn-primary { background: var(--accent); }
+        .btn-danger { background: var(--danger); font-size: 0.8em; }
+        .btn-warning { background: var(--warning); color: black; font-size: 0.8em; }
+        .btn-branch { background: var(--branch); font-size: 0.8em; }
+        .btn-secondary { background: var(--secondary); }
+        .btn-bulk { background: var(--bulk); color: black; font-weight: bold; }
+
+        /* Sections */
+        .line-card { background: var(--panel-bg); border-left: 4px solid var(--accent); padding: 15px; margin-bottom: 20px; border-radius: 4px; position: relative; }
+        .char-counter { font-size: 0.85em; text-align: right; margin-top: -5px; margin-bottom: 10px; color: #aaa; }
+        .char-counter.over { color: var(--danger); font-weight: bold; }
+        .status-section { background: rgba(255, 152, 0, 0.1); border: 1px solid var(--warning); padding: 10px; border-radius: 4px; margin-top: 10px; }
+        .branch-section { background: rgba(156, 39, 176, 0.15); border: 1px solid var(--branch); padding: 10px; border-radius: 4px; margin-top: 10px; }
+        .choice-block { background: rgba(0,0,0,0.3); padding: 10px; margin-bottom: 10px; border-radius: 4px; border-left: 3px solid #e0e0e0; }
+        .outcome-row { display: flex; gap: 5px; align-items: center; margin-top: 5px; padding-left: 20px; font-size: 0.9em; }
+        
+        /* Bulk Registration Box */
+        .bulk-box {
+            background: rgba(0, 188, 212, 0.1);
+            border: 2px solid var(--bulk);
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 30px;
+        }
+
+        .shake-settings { background: #442; padding: 10px; border-radius: 4px; margin-top: 5px; display: none; }
+        .shake-settings.active { display: block; }
+        
+        table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+        th, td { border: 1px solid #444; padding: 8px; text-align: left; }
+        th { background: #333; }
+
+        /* ================= PREVIEW SCREEN ================= */
+        #game-screen {
+            width: 800px; height: 600px;
+            background-color: #000;
+            margin: 0 auto;
+            position: relative;
+            overflow: hidden;
+            border: 5px solid #555;
+            box-shadow: 0 0 30px rgba(0,0,0,0.8);
+            user-select: none;
+            cursor: pointer;
+        }
+        .layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+        #prev-bg { background-size: cover; background-position: center; display: flex; align-items: center; justify-content: center; color: rgba(255,255,255,0.1); font-size: 3em; font-weight: bold; }
+        .char-img { position: absolute; bottom: 0; height: 80%; width: auto; max-width: 400px; transition: opacity 0.3s; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,0.0); color: #fff; text-shadow: 0 0 5px #000; font-weight: bold; text-align: center; }
+        #prev-left { left: 5%; }
+        #prev-right { right: 5%; }
+        
+        #msg-box {
+            position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
+            width: 90%; height: 260px;
+            background: rgba(0, 0, 0, 0.8);
+            border: 2px solid #fff;
+            border-radius: 10px;
+            padding: 25px 40px; box-sizing: border-box;
+            display: none; flex-direction: column; justify-content: flex-start; z-index: 50;
+        }
+        #msg-name { color: #ffeb3b; font-size: 1.4em; font-weight: bold; margin-bottom: 15px; min-height: 1.5em; flex-shrink: 0; }
+        #msg-text { color: #fff; font-size: 1.6em; line-height: 1.5; white-space: pre-wrap; font-family: "MS Gothic", "Hiragino Kaku Gothic ProN", sans-serif; flex: 1; overflow: hidden; }
+        .log-line { margin-bottom: 5px; border-bottom: 1px dashed #444; }
+
+        #choice-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); display: none; flex-direction: column; justify-content: center; align-items: center; gap: 20px; z-index: 60; }
+        .choice-btn { width: 600px; padding: 20px; background: rgba(0, 0, 0, 0.9); border: 3px solid #4caf50; color: white; font-size: 1.5em; font-weight: bold; text-align: center; cursor: pointer; transition: transform 0.1s, background 0.2s; border-radius: 8px; }
+        .choice-btn:hover { background: #4caf50; color: black; transform: scale(1.02); }
+
+        #fade-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #000; opacity: 0; pointer-events: none; transition: opacity 1s ease; z-index: 100; }
+        @keyframes shake { 0% { transform: translate(1px, 1px) rotate(0deg); } 10% { transform: translate(-1px, -2px) rotate(-1deg); } 100% { transform: translate(1px, -2px) rotate(-1deg); } }
+        .shaking { animation: shake 0.5s; animation-iteration-count: 1; }
+        
+        .control-bar { text-align: center; margin-top: 10px; background: #333; padding: 10px; border-radius: 8px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Pestarge Dialogue Editor V9 (Auto Asset)</h1>
+
+    <div class="tab-menu">
+        <button class="tab-btn active" onclick="switchTab('editor')">📝 イベント編集</button>
+        <button class="tab-btn" onclick="switchTab('settings')">⚙️ 画像設定</button>
+        <button class="tab-btn" onclick="switchTab('preview'); initPreview();">▶️ プレビュー再生</button>
+    </div>
+
+    <div id="view-editor" class="view-section active">
+        <div style="background:var(--panel-bg); padding:15px; border-radius:8px; margin-bottom:20px; border-left: 5px solid var(--secondary);">
+            <label><strong>イベントID</strong></label>
+            <input type="text" id="event-id" value="new_event_01">
+        </div>
+
+        <div id="lines-container"></div>
+        <button class="btn-primary" onclick="addNewLine()" style="width:100%; padding:15px; margin-bottom: 20px;">＋ 行を追加</button>
+        
+        <h3>JSON出力</h3>
+        <button class="btn-secondary" onclick="generateJSON()">JSON生成</button>
+        <textarea id="json-output" style="height:100px;" readonly></textarea>
+        <button class="btn-secondary" onclick="copyToClipboard()">コピー</button>
+    </div>
+
+    <div id="view-settings" class="view-section">
+        <h3>アセット管理設定</h3>
+
+        <div class="bulk-box">
+            <h4 style="margin-top:0; color:var(--bulk);">⚡️ キャラクター立ち絵 一括登録</h4>
+            <p style="font-size:0.9em; margin-bottom:10px;">「表示名」と「ファイル名基本部」を入力すると、規定の19種類の表情差分を一気に登録します。</p>
+            <div class="row">
+                <div class="col">
+                    <label>キャラクター名 (表示用)</label>
+                    <input type="text" id="bulk-char-name" placeholder="例: ヤチ">
+                </div>
+                <div class="col">
+                    <label>ファイル名 (基本ID)</label>
+                    <input type="text" id="bulk-char-id" placeholder="例: yachi">
+                </div>
+            </div>
+            <button class="btn-bulk" onclick="registerCharacterBulk()">一括登録を実行</button>
+        </div>
+        
+        <hr style="border-color:#555; margin: 30px 0;">
+
+        <h4>立ち絵リスト (個別登録)</h4>
+        <div class="row"><input type="text" id="new-p-name" placeholder="表示名"><input type="text" id="new-p-file" placeholder="ファイル名"><button class="btn-secondary" onclick="addAsset('portraits')">追加</button></div>
+        <table id="table-portraits"><tbody></tbody></table>
+
+        <h4>背景リスト</h4>
+        <div class="row"><input type="text" id="new-b-name" placeholder="表示名"><input type="text" id="new-b-file" placeholder="ファイル名"><button class="btn-secondary" onclick="addAsset('backgrounds')">追加</button></div>
+        <table id="table-backgrounds"><tbody></tbody></table>
+        <h4>BGMリスト</h4>
+        <div class="row"><input type="text" id="new-m-name" placeholder="表示名"><input type="text" id="new-m-file" placeholder="ファイル名"><button class="btn-secondary" onclick="addAsset('bgms')">追加</button></div>
+        <table id="table-bgms"><tbody></tbody></table>
+    </div>
+
+    <div id="view-preview" class="view-section">
+        <div class="control-bar">
+            <button class="btn-secondary" onclick="startPreview()">⏮ 最初から再生</button>
+            <span id="preview-status" style="margin: 0 15px; color:#aaa;">停止中</span>
+        </div>
+        
+        <div id="game-screen">
+            <div id="prev-bg" class="layer"></div>
+            <div id="prev-left" class="char-img"></div>
+            <div id="prev-right" class="char-img"></div>
+            <div id="fade-overlay"></div>
+            <div id="choice-overlay"></div>
+            <div id="msg-box">
+                <div id="msg-name"></div>
+                <div id="msg-text"></div>
+            </div>
+        </div>
+        <p style="text-align:center; color:#888;">画面をクリックして読み進めます</p>
+    </div>
+</div>
+
+<script>
+    // --- Data & Assets ---
+    let dialogueData = [];
+    let assets = {
+        portraits: [{name:"（なし）", file:""}],
+        backgrounds: [{name:"（なし）", file:""}],
+        bgms: [{name:"（なし）", file:""}]
+    };
+
+    // 規定の接尾辞リスト
+    const portraitSuffixes = [
+        { suffix: "_normal", label: "普通 口閉じる" },
+        { suffix: "_normal_t", label: "普通 会話" },
+        { suffix: "_smile", label: "微笑" },
+        { suffix: "_happy", label: "笑顔" },
+        { suffix: "_smug", label: "ドヤ顔" },
+        { suffix: "_angry", label: "怒り" },
+        { suffix: "_rage", label: "激怒" },
+        { suffix: "_sad", label: "悲しみ" },
+        { suffix: "_cry", label: "涙" },
+        { suffix: "_surprise", label: "驚き" },
+        { suffix: "_troubled", label: "困惑" },
+        { suffix: "_blush", label: "赤面" },
+        { suffix: "_scorn", label: "ジト目" },
+        { suffix: "_serious", label: "真剣" },
+        { suffix: "_closed", label: "目閉じ" },
+        { suffix: "_shadow", label: "影落ち" },
+        { suffix: "_pain", label: "苦悶" },
+        { suffix: "_weak", label: "憔悴" },
+        { suffix: "_hollow", label: "虚ろ" }
+    ];
+
+    window.onload = function() {
+        const savedAssets = localStorage.getItem('pestarge_assets');
+        if(savedAssets) assets = JSON.parse(savedAssets);
+        refreshAssetTables();
+        addNewLine();
+    };
+
+    function saveAssets() {
+        localStorage.setItem('pestarge_assets', JSON.stringify(assets));
+        refreshAssetTables();
+        renderLines();
+    }
+    function switchTab(tabName) {
+        document.querySelectorAll('.view-section').forEach(el => el.classList.remove('active'));
+        document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+        document.getElementById('view-' + tabName).classList.add('active');
+        const tabs = ['editor', 'settings', 'preview'];
+        const index = tabs.indexOf(tabName);
+        if(index >= 0) document.querySelectorAll('.tab-btn')[index].classList.add('active');
+    }
+
+    // --- Bulk Registration Logic ---
+    function registerCharacterBulk() {
+        const charName = document.getElementById('bulk-char-name').value.trim();
+        const charId = document.getElementById('bulk-char-id').value.trim();
+
+        if(!charName || !charId) {
+            alert("キャラクター名とファイル名(ID)の両方を入力してください。");
+            return;
+        }
+
+        let count = 0;
+        portraitSuffixes.forEach(item => {
+            const dispName = `${charName}(${item.label})`;
+            const fileName = `${charId}${item.suffix}`;
+            
+            // 重複チェック（簡易）
+            const exists = assets.portraits.some(p => p.file === fileName);
+            if(!exists) {
+                assets.portraits.push({ name: dispName, file: fileName });
+                count++;
+            }
+        });
+
+        saveAssets();
+        document.getElementById('bulk-char-name').value = "";
+        document.getElementById('bulk-char-id').value = "";
+        alert(`${count}件の差分を登録しました！`);
+    }
+
+    // --- Asset Functions ---
+    function addAsset(type) {
+        let prefix = type === 'portraits' ? 'p' : (type === 'backgrounds' ? 'b' : 'm');
+        const n = document.getElementById(`new-${prefix}-name`).value;
+        const f = document.getElementById(`new-${prefix}-file`).value;
+        if(!n || !f) return;
+        assets[type].push({ name: n, file: f });
+        document.getElementById(`new-${prefix}-name`).value = ""; document.getElementById(`new-${prefix}-file`).value = "";
+        saveAssets();
+    }
+    function removeAsset(type, index) { if(index===0)return; assets[type].splice(index, 1); saveAssets(); }
+    function refreshAssetTables() {
+        ['portraits', 'backgrounds', 'bgms'].forEach(type => {
+            const tbody = document.querySelector(`#table-${type} tbody`);
+            tbody.innerHTML = "";
+            assets[type].forEach((item, index) => {
+                tbody.innerHTML += `<tr><td>${item.name}</td><td>${item.file}</td><td>${index>0 ? `<button class='btn-danger' onclick="removeAsset('${type}',${index})">削除</button>` : ''}</td></tr>`;
+            });
+        });
+    }
+
+    // --- Editor Functions ---
+    function addNewLine() {
+        dialogueData.push({
+            character: "", text: "", portrait_left: "", portrait_right: "",
+            background: "", bgm: "", typewriter_se: "", effect: "",
+            show_status_ui: true, fade_portrait: false,
+            use_shake: false, shake: { intensity: 8, duration: 300 },
+            status_changes: [], has_choices: false, choices: []
+        });
+        renderLines();
+    }
+    function removeLine(index) { if(confirm("削除しますか？")) { dialogueData.splice(index, 1); renderLines(); } }
+    
+    function updateLineData(i, f, v) { dialogueData[i][f] = v; if(f === 'text') updateCharCount(i, v); }
+    function updateShakeData(i, f, v) { dialogueData[i].shake[f] = Number(v); }
+    function addStatusChange(i) { dialogueData[i].status_changes.push({ param: "atk", type: "fixed", min: 10, max: 15, val: "+15" }); renderLines(); }
+    function removeStatusChange(i, si) { dialogueData[i].status_changes.splice(si, 1); renderLines(); }
+    function updateStatusData(i, si, f, v) { dialogueData[i].status_changes[si][f] = v; }
+
+    function toggleChoiceMode(i, enable) {
+        dialogueData[i].has_choices = enable;
+        if(enable && dialogueData[i].choices.length === 0) { addChoice(i); addChoice(i); }
+        renderLines();
+    }
+    function addChoice(i) {
+        if(dialogueData[i].choices.length >= 4) return alert("選択肢は最大4つまでです");
+        dialogueData[i].choices.push({ label: "選択肢", outcomes: [{event_id: "next_event", weight: 100}] }); renderLines();
+    }
+    function removeChoice(i, ci) { dialogueData[i].choices.splice(ci, 1); renderLines(); }
+    function updateChoiceLabel(i, ci, val) { dialogueData[i].choices[ci].label = val; }
+    function addOutcome(i, ci) { dialogueData[i].choices[ci].outcomes.push({event_id: "", weight: 0}); renderLines(); }
+    function removeOutcome(i, ci, oi) { dialogueData[i].choices[ci].outcomes.splice(oi, 1); renderLines(); }
+    function updateOutcome(i, ci, oi, f, val) { dialogueData[i].choices[ci].outcomes[oi][f] = (f==='weight') ? Number(val) : val; }
+
+    function generateOptions(type, current) { return assets[type].map(a => `<option value="${a.file}" ${a.file===current?'selected':''}>${a.name}</option>`).join(''); }
+    function getCharCount(text) { if(!text) return 0; const lines = text.split('\n'); let max = 0; lines.forEach(l => { if(l.length > max) max = l.length; }); return max; }
+    function updateCharCount(index, text) { const count = getCharCount(text); const counterEl = document.getElementById(`char-count-${index}`); if(counterEl) { counterEl.innerText = `現在: ${count} / 24文字`; if(count > 24) { counterEl.classList.add('over'); counterEl.innerText += " (オーバー！)"; } else { counterEl.classList.remove('over'); } } }
+
+    function renderLines() {
+        const container = document.getElementById('lines-container');
+        container.innerHTML = "";
+        dialogueData.forEach((line, i) => {
+            let statusHTML = line.status_changes.map((st, si) => {
+                const isRange = st.type === 'range';
+                return `<div style="display:flex; gap:5px; margin-bottom:5px;">
+                    <select onchange="updateStatusData(${i},${si},'param',this.value)"><option value="atk" ${st.param==='atk'?'selected':''}>ATK</option><option value="tec" ${st.param==='tec'?'selected':''}>TEC</option><option value="defense" ${st.param==='defense'?'selected':''}>DEF</option><option value="spd" ${st.param==='spd'?'selected':''}>SPD</option><option value="health" ${st.param==='health'?'selected':''}>HP</option></select>
+                    <select onchange="updateStatusData(${i},${si},'type',this.value); renderLines();"><option value="fixed" ${!isRange?'selected':''}>固定値</option><option value="range" ${isRange?'selected':''}>範囲</option></select>
+                    ${isRange ? `<input type="number" value="${st.min}" placeholder="Min" oninput="updateStatusData(${i},${si},'min',this.value)" style="width:50px;"><input type="number" value="${st.max}" placeholder="Max" oninput="updateStatusData(${i},${si},'max',this.value)" style="width:50px;">` : `<input type="text" value="${st.val}" oninput="updateStatusData(${i},${si},'val',this.value)" style="width:80px;">`}
+                    <button class="btn-danger" onclick="removeStatusChange(${i},${si})">×</button>
+                </div>`;
+            }).join('');
+
+            let choiceHTML = "";
+            if(line.has_choices) {
+                line.choices.forEach((choice, ci) => {
+                    let outcomeHTML = choice.outcomes.map((out, oi) => `
+                        <div class="outcome-row"><span>➡ 行先:</span><input type="text" value="${out.event_id}" placeholder="Event ID" oninput="updateOutcome(${i},${ci},${oi},'event_id',this.value)"><span>確率(%):</span><input type="number" value="${out.weight}" style="width:60px;" oninput="updateOutcome(${i},${ci},${oi},'weight',this.value)">${oi > 0 ? `<button class="btn-danger" onclick="removeOutcome(${i},${ci},${oi})">×</button>` : ''}</div>
+                    `).join('');
+                    choiceHTML += `<div class="choice-block"><div style="display:flex; justify-content:space-between;"><input type="text" value="${choice.label}" placeholder="選択肢" style="font-weight:bold; width:80%;" oninput="updateChoiceLabel(${i},${ci},this.value)"><button class="btn-danger" onclick="removeChoice(${i},${ci})">削除</button></div>${outcomeHTML}<div style="text-align:right; margin-top:5px;"><button style="font-size:0.8em; padding:4px 8px;" onclick="addOutcome(${i},${ci})">+ 分岐追加</button></div></div>`;
+                });
+                choiceHTML = `<div class="branch-section"><label style="color:var(--branch); font-weight:bold;">🔀 分岐設定</label>${choiceHTML}${line.choices.length < 4 ? `<button class="btn-branch" onclick="addChoice(${i})">＋ 選択肢を追加</button>` : ''}</div>`;
+            }
+
+            const charCount = getCharCount(line.text);
+            const isOver = charCount > 24;
+            const card = document.createElement('div');
+            card.className = 'line-card';
+            card.innerHTML = `
+                <div style="display:flex; justify-content:space-between; margin-bottom:10px;"><b>#${i+1}</b><div><button class="${line.has_choices ? 'btn-danger' : 'btn-branch'}" onclick="toggleChoiceMode(${i}, ${!line.has_choices})">${line.has_choices ? '分岐を解除' : '🔀 分岐を作成'}</button><button class="btn-danger" onclick="removeLine(${i})">削除</button></div></div>
+                <div class="row"><div class="col"><label>名前</label><input type="text" value="${line.character}" oninput="updateLineData(${i},'character',this.value)"></div><div class="col"><label>背景</label><select onchange="updateLineData(${i},'background',this.value)">${generateOptions('backgrounds', line.background)}</select></div></div>
+                <div class="row"><div class="col"><label>左立ち絵</label><select onchange="updateLineData(${i},'portrait_left',this.value)">${generateOptions('portraits', line.portrait_left)}</select></div><div class="col"><label>右立ち絵</label><select onchange="updateLineData(${i},'portrait_right',this.value)">${generateOptions('portraits', line.portrait_right)}</select></div></div>
+                <label>テキスト</label><textarea rows="3" oninput="updateLineData(${i},'text',this.value)">${line.text}</textarea><div id="char-count-${i}" class="char-counter ${isOver?'over':''}">${isOver?`⚠️ ${charCount}/24 (オーバー！)`:`現在: ${charCount}/24`}</div>
+                ${choiceHTML}
+                <div class="row" style="margin-top:5px;"><div class="col"><label>演出</label><select onchange="updateLineData(${i},'effect',this.value)"><option value="">なし</option><option value="fade_in" ${line.effect==='fade_in'?'selected':''}>フェードイン</option><option value="fade_out" ${line.effect==='fade_out'?'selected':''}>フェードアウト</option></select></div><div class="col" style="padding-top:25px;"><label style="display:inline;"><input type="checkbox" style="width:auto" ${line.use_shake?'checked':''} onchange="updateLineData(${i},'use_shake',this.checked); renderLines()"> 振動</label><label style="display:inline;"><input type="checkbox" style="width:auto" ${line.show_status_ui?'checked':''} onchange="updateLineData(${i},'show_status_ui',this.checked)"> UI表示</label></div></div>
+                <div class="shake-settings ${line.use_shake?'active':''}"><div class="row"><div class="col"><label>強度</label><input type="number" value="${line.shake.intensity}" oninput="updateShakeData(${i},'intensity',this.value)"></div><div class="col"><label>時間(ms)</label><input type="number" value="${line.shake.duration}" oninput="updateShakeData(${i},'duration',this.value)"></div></div></div>
+                <div class="status-section"><label style="color:var(--warning)">ステータス変動</label>${statusHTML}<button class="btn-warning" onclick="addStatusChange(${i})">＋ 追加</button></div>
+            `;
+            container.appendChild(card);
+        });
+    }
+
+    function generateJSON() {
+        const eventId = document.getElementById('event-id').value || "unknown";
+        const cleanData = dialogueData.map(line => {
+            const obj = { character: line.character, text: line.text };
+            if(line.portrait_left) obj.portrait_left = line.portrait_left; if(line.portrait_right) obj.portrait_right = line.portrait_right; if(line.background) obj.background = line.background; if(line.bgm) obj.bgm = line.bgm; if(line.effect) obj.effect = line.effect; obj.show_status_ui = line.show_status_ui ? "True" : "False";
+            if(line.use_shake) obj.shake = { intensity: Number(line.shake.intensity), duration: Number(line.shake.duration) };
+            if(line.status_changes.length > 0) { obj.status_change = {}; line.status_changes.forEach(st => { obj.status_change[st.param] = st.type === 'range' ? { min: Number(st.min), max: Number(st.max) } : st.val; }); }
+            if(line.has_choices) { obj.choices = line.choices.map(c => ({ label: c.label, outcomes: c.outcomes.map(o => ({ event_id: o.event_id, weight: Number(o.weight) })) })); }
+            return obj;
+        });
+        const finalObj = {}; finalObj[eventId] = cleanData;
+        document.getElementById('json-output').value = JSON.stringify(finalObj, null, 2);
+    }
+    function copyToClipboard() { document.getElementById("json-output").select(); document.execCommand("copy"); alert("コピー完了"); }
+
+    // PREVIEW
+    let isPreviewing = false, previewState = 'idle', clickResolver = null, currentLineIndex = 0, skipTyping = false, choiceResolver = null;
+    function waitForClick() { return new Promise(resolve => { clickResolver = resolve; }); }
+    function waitForChoice() { return new Promise(resolve => { choiceResolver = resolve; }); }
+    function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+    document.getElementById('game-screen').addEventListener('click', (e) => { if (!isPreviewing || e.target.classList.contains('choice-btn')) return; if (previewState === 'typing_text' || previewState === 'typing_status') skipTyping = true; else if (previewState === 'wait_text' || previewState === 'wait_end') if (clickResolver) clickResolver(); });
+    function initPreview() { document.getElementById('fade-overlay').style.opacity = 0; document.getElementById('msg-box').style.display = 'none'; document.getElementById('choice-overlay').style.display = 'none'; }
+    async function startPreview() {
+        if(dialogueData.length === 0) return alert("データがありません"); isPreviewing = true; document.getElementById('preview-status').innerText = "再生中"; currentLineIndex = 0;
+        while (currentLineIndex < dialogueData.length && isPreviewing) { const line = dialogueData[currentLineIndex]; await playEvent(line); if(line.has_choices) { isPreviewing = false; document.getElementById('preview-status').innerText = "分岐により終了"; break; } currentLineIndex++; }
+        if(isPreviewing) { isPreviewing = false; document.getElementById('preview-status').innerText = "終了"; alert("再生終了"); }
+    }
+    async function playEvent(line) {
+        const screen = document.getElementById('game-screen'), bg = document.getElementById('prev-bg'), left = document.getElementById('prev-left'), right = document.getElementById('prev-right'), msgBox = document.getElementById('msg-box'), nameEl = document.getElementById('msg-name'), textEl = document.getElementById('msg-text'), overlay = document.getElementById('fade-overlay');
+        if(line.background) { bg.style.backgroundImage = `url('${line.background}.png'), url('${line.background}.jpg')`; bg.innerText = line.background; } setCharImage(left, line.portrait_left); setCharImage(right, line.portrait_right);
+        if(line.show_status_ui) { msgBox.style.display = 'flex'; nameEl.style.display = 'block'; nameEl.innerText = line.character || ""; textEl.innerHTML = ""; } else { msgBox.style.display = 'none'; }
+        if(line.effect === 'fade_in') { previewState = 'animating'; overlay.style.opacity = 1; await sleep(100); overlay.style.transition = 'opacity 1.0s'; overlay.style.opacity = 0; await sleep(1000); } else { overlay.style.opacity = 0; }
+        if(line.use_shake) { screen.classList.remove('shaking'); void screen.offsetWidth; screen.classList.add('shaking'); }
+        if(line.show_status_ui) { previewState = 'typing_text'; skipTyping = false; const fullText = line.text || ""; let currentText = ""; for (let i = 0; i < fullText.length; i++) { if(skipTyping) { textEl.innerText = fullText; break; } currentText += fullText[i]; textEl.innerText = currentText; await sleep(30); } textEl.innerText = fullText; if(line.has_choices) { previewState = 'wait_choice'; await showChoices(line.choices); } else { previewState = 'wait_text'; await waitForClick(); } } else { previewState = 'wait_text'; await waitForClick(); }
+        if(line.status_changes && line.status_changes.length > 0) { previewState = 'typing_status'; nameEl.style.display = 'none'; textEl.innerHTML = ""; for (let st of line.status_changes) { let logText = st.type === 'range' ? `${st.param.toUpperCase()} が ${st.min}~${st.max} 変動` : `${st.param.toUpperCase()} が ${st.val} 変動した`; const lineDiv = document.createElement('div'); lineDiv.className = 'log-line'; textEl.appendChild(lineDiv); if(textEl.children.length > 4) textEl.removeChild(textEl.firstChild); skipTyping = false; let currLog = ""; for (let i = 0; i < logText.length; i++) { if(skipTyping) { lineDiv.innerText = logText; break; } currLog += logText[i]; lineDiv.innerText = currLog; await sleep(20); } lineDiv.innerText = logText; await sleep(300); } previewState = 'wait_end'; await waitForClick(); }
+        if(line.effect === 'fade_out') { previewState = 'animating'; overlay.style.transition = 'opacity 1.0s'; overlay.style.opacity = 1; await sleep(1000); }
+    }
+    async function showChoices(choices) { const choiceOverlay = document.getElementById('choice-overlay'); choiceOverlay.innerHTML = ""; choiceOverlay.style.display = 'flex'; choices.forEach(choice => { const btn = document.createElement('div'); btn.className = 'choice-btn'; btn.innerText = choice.label; btn.onclick = () => { decideOutcome(choice); choiceOverlay.style.display = 'none'; if(choiceResolver) choiceResolver(); }; choiceOverlay.appendChild(btn); }); await waitForChoice(); }
+    function decideOutcome(choice) { const rand = Math.random() * 100; let cumulative = 0; let selectedEvent = choice.outcomes.length > 0 ? choice.outcomes[choice.outcomes.length-1].event_id : "None"; for(let out of choice.outcomes) { cumulative += out.weight; if(rand <= cumulative) { selectedEvent = out.event_id; break; } } alert(`🎲 判定結果: [${selectedEvent}] へ移動`); }
+    function setCharImage(el, fileName) { if(fileName) { el.style.display = 'flex'; el.style.backgroundImage = `url('${fileName}.png')`; el.innerText = fileName; el.style.backgroundColor = "rgba(255,255,255,0.1)"; } else { el.style.display = 'none'; } }
+</script>
+
+</body>
+</html>
